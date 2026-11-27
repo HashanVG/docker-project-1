@@ -1,0 +1,358 @@
+
+.sf-shell {
+    --sidebar-width: 260px;
+    min-height: 100vh;
+    background: #f1f5f9;
+    color: #0f172a;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.sf-shell * {
+    box-sizing: border-box;
+}
+
+.sf-shell-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--sidebar-width);
+    background: #0f172a;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    z-index: 1000;
+    transition: width 0.25s ease;
+}
+
+.sf-shell-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 26px 20px;
+    border-bottom: 1px solid #263449;
+}
+
+.sf-shell-logo {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    border-radius: 11px;
+    background: #2563eb;
+    display: grid;
+    place-items: center;
+    font-size: 25px;
+    font-weight: 800;
+}
+
+.sf-shell-brand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.sf-shell-brand-text strong {
+    font-size: 22px;
+    letter-spacing: -0.5px;
+}
+
+.sf-shell-brand-text small {
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+.sf-shell-navigation {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 20px 12px;
+}
+
+.sf-shell-navigation section {
+    margin-bottom: 25px;
+}
+
+.sf-shell-navigation h3 {
+    font-size: 10px;
+    color: #94a3b8;
+    letter-spacing: 1.2px;
+    margin: 0 12px 12px;
+    white-space: nowrap;
+}
+
+.sf-shell-link {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 13px 12px;
+    margin-bottom: 5px;
+    color: #cbd5e1;
+    text-decoration: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background 0.2s;
+}
+
+.sf-shell-link:hover {
+    background: #1e293b;
+    color: #ffffff;
+}
+
+.sf-shell-link.sf-shell-active {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.sf-shell-icon {
+    font-size: 20px;
+    min-width: 24px;
+    text-align: center;
+}
+
+.sf-shell-bottom {
+    border-top: 1px solid #334155;
+    padding: 18px 14px;
+}
+
+.sf-shell-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.sf-shell-avatar {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.sf-shell-user-text {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.sf-shell-user-text strong {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sf-shell-user-text small {
+    color: #94a3b8;
+    text-transform: uppercase;
+    font-size: 10px;
+}
+
+.sf-shell-logout {
+    width: 100%;
+    border: 1px solid #334155;
+    background: transparent;
+    color: #cbd5e1;
+    padding: 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-weight: 600;
+}
+
+.sf-shell-logout:hover {
+    background: #7f1d1d;
+    color: white;
+}
+
+.sf-shell-logout:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.sf-shell-main {
+    margin-left: var(--sidebar-width);
+    min-width: 0;
+    min-height: 100vh;
+    transition: margin-left 0.25s ease;
+}
+
+.sf-shell-header {
+    min-height: 70px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 12px 25px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.sf-shell-header-left,
+.sf-shell-header-right {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.sf-shell-toggle {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    width: 38px;
+    height: 38px;
+    cursor: pointer;
+    color: #334155;
+    font-size: 19px;
+}
+
+.sf-shell-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: #64748b;
+}
+
+.sf-shell-breadcrumb strong {
+    color: #0f172a;
+}
+
+.sf-shell-role {
+    text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 800;
+    color: #2563eb;
+    background: #eff6ff;
+    border-radius: 6px;
+    padding: 8px 12px;
+}
+
+.sf-shell-content {
+    min-width: 0;
+}
+
+.sf-shell-error {
+    margin: 15px;
+    padding: 12px;
+    background: #fee2e2;
+    color: #991b1b;
+    border-radius: 8px;
+}
+
+.sf-shell-collapsed {
+    --sidebar-width: 76px;
+}
+
+.sf-shell-collapsed .sf-shell-brand {
+    padding: 26px 17px;
+}
+
+.sf-shell-collapsed .sf-shell-brand-text,
+.sf-shell-collapsed .sf-shell-label,
+.sf-shell-collapsed .sf-shell-navigation h3,
+.sf-shell-collapsed .sf-shell-user-text {
+    display: none;
+}
+
+.sf-shell-collapsed .sf-shell-link {
+    justify-content: center;
+    padding: 13px 8px;
+}
+
+.sf-shell-collapsed .sf-shell-user {
+    justify-content: center;
+}
+
+.sf-shell-mobile-toggle,
+.sf-shell-overlay {
+    display: none;
+}
+
+@media (max-width: 900px) {
+
+    .sf-shell,
+    .sf-shell-collapsed {
+        --sidebar-width: 260px;
+    }
+
+    .sf-shell-sidebar {
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+    }
+
+    .sf-shell-sidebar.sf-shell-open {
+        transform: translateX(0);
+    }
+
+    .sf-shell-main {
+        margin-left: 0;
+    }
+
+    .sf-shell-desktop-toggle {
+        display: none;
+    }
+
+    .sf-shell-mobile-toggle {
+        display: block;
+    }
+
+    .sf-shell-overlay {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.55);
+        border: none;
+        z-index: 999;
+    }
+
+    .sf-shell-collapsed .sf-shell-brand-text,
+    .sf-shell-collapsed .sf-shell-user-text {
+        display: flex;
+    }
+
+    .sf-shell-collapsed .sf-shell-label,
+    .sf-shell-collapsed .sf-shell-navigation h3 {
+        display: block;
+    }
+
+    .sf-shell-collapsed .sf-shell-link,
+    .sf-shell-collapsed .sf-shell-user {
+        justify-content: flex-start;
+    }
+
+    .sf-shell-collapsed .sf-shell-link {
+        padding: 13px 12px;
+    }
+}
+
+@media (max-width: 550px) {
+
+    .sf-shell-header {
+        padding: 10px 12px;
+    }
+
+    .sf-shell-breadcrumb {
+        font-size: 11px;
+    }
+
+    .sf-shell-breadcrumb > span,
+    .sf-shell-role {
+        display: none;
+    }
+}

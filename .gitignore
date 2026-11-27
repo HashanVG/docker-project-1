@@ -1,0 +1,38 @@
+# Environment variables and secrets
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+**/secrets/
+
+# Dependencies
+**/node_modules/
+
+# Next.js build files
+**/.next/
+**/out/
+
+# Build and testing
+**/dist/
+**/coverage/
+**/.turbo/
+
+# Database backups
+**/backups/
+*.dump
+*.dump.*
+
+# Backup source files
+*.bak
+*.bak.*
+*.backup.*
+*.backup
+
+# Logs
+**/logs/
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
