@@ -2,7 +2,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import "../admin-panel.css";
 
 async function apiRequest(url) {
@@ -191,20 +190,11 @@ export default function AuditLogsPage() {
       <div className="sf-container">
         <header className="sf-header">
           <div>
-            <div className="sf-eyebrow">
-              STOCKFLOW / SECURITY & ACTIVITY
-            </div>
             <h1>Audit Logs</h1>
             <p>
               Track inventory operations and user account changes.
             </p>
           </div>
-
-          <nav className="sf-navigation">
-            <Link href="/">Dashboard</Link>
-            <Link href="/analytics">Analytics</Link>
-            <Link href="/users">Users</Link>
-          </nav>
         </header>
 
         {error && (

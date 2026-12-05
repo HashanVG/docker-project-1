@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 
 import {
     ResponsiveContainer,
@@ -23,16 +22,16 @@ import {
 import "./procurement-analytics.css";
 
 const COLORS = [
-    "#2563eb",
+    "#f05223",
+    "#4f46e5",
     "#16a34a",
     "#f59e0b",
-    "#dc2626",
     "#8b5cf6"
 ];
 
 const STATUS_COLORS = {
-    DRAFT: "#64748b",
-    ORDERED: "#2563eb",
+    DRAFT: "#6b7280",
+    ORDERED: "#4f46e5",
     PARTIALLY_RECEIVED: "#f59e0b",
     RECEIVED: "#16a34a",
     CANCELLED: "#dc2626"
@@ -75,7 +74,7 @@ function number(value) {
 
 function compact(value) {
 
-    return Intl.NumberFormat("en", {
+    return "Rs. " + Intl.NumberFormat("en", {
         notation: "compact",
         maximumFractionDigits: 1
     }).format(Number(value || 0));
@@ -300,8 +299,8 @@ export default function ProcurementAnalyticsPage() {
 
             [
                 "Month",
-                "Purchase Value",
-                "Received Value"
+                "Purchase Value (Rs.)",
+                "Received Value (Rs.)"
             ],
 
             monthlyTrends.map(item => [
@@ -325,7 +324,7 @@ export default function ProcurementAnalyticsPage() {
                 "Ordered Quantity",
                 "Received Quantity",
                 "Delivery Completion Rate",
-                "Purchase Value"
+                "Purchase Value (Rs.)"
             ],
 
             filteredSuppliers.map(supplier => [
@@ -354,7 +353,7 @@ export default function ProcurementAnalyticsPage() {
                 "Expected Date",
                 "Status",
                 "Remaining Quantity",
-                "Pending Value"
+                "Pending Value (Rs.)"
             ],
 
             pendingDeliveries.map(order => [
@@ -379,7 +378,7 @@ export default function ProcurementAnalyticsPage() {
                 "Expected Date",
                 "Days Overdue",
                 "Remaining Quantity",
-                "Pending Value"
+                "Pending Value (Rs.)"
             ],
 
             overdueOrders.map(order => [
@@ -403,7 +402,7 @@ export default function ProcurementAnalyticsPage() {
                 "SKU",
                 "Ordered Quantity",
                 "Received Quantity",
-                "Purchase Value"
+                "Purchase Value (Rs.)"
             ],
 
             topProducts.map(product => [
@@ -430,10 +429,6 @@ export default function ProcurementAnalyticsPage() {
 
                     <div>
 
-                        <div className="pa-brand">
-                            STOCKFLOW / BUSINESS INTELLIGENCE
-                        </div>
-
                         <h1>Procurement Analytics</h1>
 
                         <p>
@@ -443,62 +438,7 @@ export default function ProcurementAnalyticsPage() {
 
                     </div>
 
-                    <div className="pa-profile">
-
-                        <strong>
-                            {user?.name || "StockFlow"}
-                        </strong>
-
-                        <span>
-                            {user?.role || "User"}
-                        </span>
-
-                    </div>
-
                 </header>
-
-                {/* NAVIGATION */}
-
-                <nav className="pa-nav">
-
-                    <Link href="/">Dashboard</Link>
-
-                    <Link href="/analytics">
-                        Inventory Analytics
-                    </Link>
-
-                    <Link href="/stock-movements">
-                        Stock Movements
-                    </Link>
-
-                    <Link href="/suppliers">
-                        Suppliers
-                    </Link>
-
-                    <Link href="/purchase-orders">
-                        Purchase Orders
-                    </Link>
-
-                    <Link
-                        href="/procurement-analytics"
-                        className="pa-nav-active"
-                    >
-                        Procurement Analytics
-                    </Link>
-
-                    {user?.role === "admin" && (
-                        <>
-                            <Link href="/users">
-                                Users
-                            </Link>
-
-                            <Link href="/audit-logs">
-                                Audit Logs
-                            </Link>
-                        </>
-                    )}
-
-                </nav>
 
                 {/* TOOLBAR */}
 
@@ -775,15 +715,15 @@ export default function ProcurementAnalyticsPage() {
                                             <Bar
                                                 dataKey="purchase_value"
                                                 name="Purchase Value"
-                                                fill="#2563eb"
-                                                radius={[5, 5, 0, 0]}
+                                                fill="#f05223"
+                                                radius={[6, 6, 0, 0]}
                                             />
 
                                             <Bar
                                                 dataKey="received_value"
                                                 name="Received Value"
-                                                fill="#16a34a"
-                                                radius={[5, 5, 0, 0]}
+                                                fill="#4f46e5"
+                                                radius={[6, 6, 0, 0]}
                                             />
 
                                         </BarChart>
@@ -815,7 +755,7 @@ export default function ProcurementAnalyticsPage() {
                                                 type="monotone"
                                                 dataKey="purchase_value"
                                                 name="Purchase Value"
-                                                stroke="#2563eb"
+                                                stroke="#f05223"
                                                 strokeWidth={3}
                                             />
 
@@ -823,7 +763,7 @@ export default function ProcurementAnalyticsPage() {
                                                 type="monotone"
                                                 dataKey="received_value"
                                                 name="Received Value"
-                                                stroke="#16a34a"
+                                                stroke="#4f46e5"
                                                 strokeWidth={3}
                                             />
 
@@ -963,8 +903,8 @@ export default function ProcurementAnalyticsPage() {
                                                 <Bar
                                                     dataKey="purchase_value"
                                                     name="Purchase Value"
-                                                    fill="#8b5cf6"
-                                                    radius={[0, 5, 5, 0]}
+                                                    fill="#f05223"
+                                                    radius={[0, 7, 7, 0]}
                                                 />
 
                                             </BarChart>

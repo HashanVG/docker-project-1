@@ -1,0 +1,72 @@
+StockFlow – Application Functions
+
+1.  User Authentication and Login
+2.  Role-Based Access Control (Admin / Staff)
+3.  Inventory Dashboard
+4.  Product Creation
+5.  Product Viewing
+6.  Product Updating
+7.  Product Deletion (subject to record constraints)
+8.  Product Search and Filtering
+9.  Low Stock Detection
+10. Product Categorization
+11. Inventory Value Calculation
+12. Stock IN Management
+13. Stock OUT Management
+14. Stock Movement History
+15. Stock Quantity Validation
+16. Supplier Registration
+17. Supplier Details Updating
+18. Supplier Search and Filtering
+19. Supplier Activation and Deactivation
+20. Supplier Order History and Pending Order Tracking
+21. Purchase Order Creation
+22. Draft Purchase Order Editing
+23. Purchase Order Confirmation
+24. Purchase Order Cancellation
+25. Purchase Order Status Tracking
+26. Expected Delivery Date Tracking
+27. Partial Goods Receiving
+28. Full Goods Receiving
+29. Automatic Inventory Updates upon Goods Receiving
+30. Purchase Receipt History
+31. Remaining Delivery Quantity Validation
+32. Inventory Analytics
+33. Category-wise Inventory Analysis
+34. Stock Quantity Distribution
+35. High-Value Product Analysis
+36. Procurement Analytics
+37. Monthly Purchase Trend Analysis
+38. Supplier Quantity Fulfillment Analysis
+39. Purchase Order Status Distribution
+40. Overdue Order Detection
+41. Pending Delivery Tracking
+42. Top Purchased Product Analysis
+43. User Account Creation
+44. User Details Updating
+45. User Role Assignment
+46. Password Reset
+47. User Account Activation and Deactivation
+48. Last Active Administrator Protection
+49. Audit Logging and Activity History
+50. CSV Report Export
+51. Database Backup
+52. Database Recovery
+53. Backup Retention and Scheduled Backup Support
+54. Backend Health Monitoring
+55. Database Health Monitoring
+56. Redis Health Monitoring
+57. Docker Container Health Checks
+58. System Startup Automation
+59. System Shutdown Automation
+60. System Restart Automation
+61. Automated Smoke Testing
+62. GitHub Actions Continuous Integration
+63. Frontend Build Validation
+64. Docker Image Build Validation
+65. Logout
+
+Note: This list reflects the development steps discussed. Scheduled
+backup operation and individual feature behavior have not been
+independently verified. Production security and duplicate
+goods-receiving protection require further verification.

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import "./analytics.css";
 
 const REFRESH_MS = 30000;
@@ -21,17 +20,17 @@ const initialData = {
 };
 
 function number(value) {
-  return new Intl.NumberFormat("en-LK").format(
-    Number(value) || 0
-  );
+  return new Intl.NumberFormat("en-LK").format(Number(value) || 0);
 }
 
 function money(value) {
-  return new Intl.NumberFormat("en-LK", {
-    style: "currency",
-    currency: "LKR",
-    maximumFractionDigits: 2,
-  }).format(Number(value) || 0);
+  return (
+    "Rs. " +
+    Number(value || 0).toLocaleString("en-LK", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  );
 }
 
 function statusClass(status) {
@@ -43,11 +42,7 @@ function statusClass(status) {
 function csvCell(value) {
   const text = String(value ?? "");
 
-  // Prevent spreadsheet programs from interpreting
-  // imported text as executable formulas.
-  const safe = /^[\s]*[=+\-@\t\r]/.test(text)
-    ? "'" + text
-    : text;
+  const safe = /^[\s]*[=+\-@\t\r]/.test(text) ? "'" + text : text;
 
   return `"${safe.replaceAll('"', '""')}"`;
 }
@@ -58,20 +53,16 @@ function downloadCsv(rows) {
     ["name", "Product Name"],
     ["sku", "SKU"],
     ["category", "Category"],
-    ["price", "Unit Price (LKR)"],
+    ["price", "Unit Price (Rs.)"],
     ["quantity", "Quantity"],
     ["reorder_level", "Reorder Level"],
-    ["inventory_value", "Inventory Value (LKR)"],
+    ["inventory_value", "Inventory Value (Rs.)"],
     ["stock_status", "Stock Status"],
   ];
 
   const csvRows = [
     columns.map((column) => csvCell(column[1])).join(","),
-    ...rows.map((row) =>
-      columns
-        .map(([key]) => csvCell(row[key]))
-        .join(",")
-    ),
+    ...rows.map((row) => columns.map(([key]) => csvCell(row[key])).join(",")),
   ];
 
   const csv = "\uFEFF" + csvRows.join("\r\n");
@@ -84,9 +75,7 @@ function downloadCsv(rows) {
 
   link.href = url;
   link.download =
-    "stockflow-inventory-" +
-    new Date().toISOString().slice(0, 10) +
-    ".csv";
+    "stockflow-inventory-" + new Date().toISOString().slice(0, 10) + ".csv";
 
   document.body.appendChild(link);
   link.click();
@@ -95,12 +84,14 @@ function downloadCsv(rows) {
   URL.revokeObjectURL(url);
 }
 
-function MetricCard({ label, value, description, icon }) {
+function MetricCard({ label, value, description, icon, hero = false }) {
   return (
-    <article className="analytics-metric">
+    <article className={`analytics-metric ${hero ? "hero" : ""}`}>
       <div className="metric-heading">
         <span>{label}</span>
-        <span className="metric-icon">{icon}</span>
+        <span className="metric-icon" aria-hidden="true">
+          {icon}
+        </span>
       </div>
 
       <strong className="metric-number">{value}</strong>
@@ -129,9 +120,7 @@ function HorizontalBarChart({
     <div className="analytics-bars">
       {rows.map((row, index) => {
         const value = Number(row[valueKey]) || 0;
-
-        const percentage =
-          maxValue > 0 ? (value / maxValue) * 100 : 0;
+        const percentage = maxValue > 0 ? (value / maxValue) * 100 : 0;
 
         return (
           <div
@@ -139,10 +128,7 @@ function HorizontalBarChart({
             key={row.id ?? `${row[labelKey]}-${index}`}
           >
             <div className="analytics-bar-labels">
-              <span title={row[labelKey]}>
-                {row[labelKey]}
-              </span>
-
+              <span title={row[labelKey]}>{row[labelKey]}</span>
               <strong>{formatValue(value)}</strong>
             </div>
 
@@ -175,6 +161,7 @@ export default function AnalyticsPage() {
 
     try {
       const response = await fetch("/api/analytics", {
+        credentials: "include",
         cache: "no-store",
         signal,
       });
@@ -182,9 +169,7 @@ export default function AnalyticsPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.error || `API error: ${response.status}`
-        );
+        throw new Error(result.error || `API error: ${response.status}`);
       }
 
       if (
@@ -201,9 +186,7 @@ export default function AnalyticsPage() {
 
       setData(result.data);
       setLastUpdated(
-        result.generated_at
-          ? new Date(result.generated_at)
-          : new Date()
+        result.generated_at ? new Date(result.generated_at) : new Date()
       );
       setError("");
     } catch (err) {
@@ -254,24 +237,17 @@ export default function AnalyticsPage() {
         product.sku.toLowerCase().includes(query);
 
       const matchesCategory =
-        categoryFilter === "all" ||
-        product.category === categoryFilter;
+        categoryFilter === "all" || product.category === categoryFilter;
 
       const matchesStatus =
-        statusFilter === "all" ||
-        product.stock_status === statusFilter;
+        statusFilter === "all" || product.stock_status === statusFilter;
 
-      return (
-        matchesSearch &&
-        matchesCategory &&
-        matchesStatus
-      );
+      return matchesSearch && matchesCategory && matchesStatus;
     });
   }, [data.report, search, categoryFilter, statusFilter]);
 
   const filteredValue = filteredReport.reduce(
-    (total, product) =>
-      total + Number(product.inventory_value),
+    (total, product) => total + Number(product.inventory_value),
     0
   );
 
@@ -296,9 +272,7 @@ export default function AnalyticsPage() {
   const totalProducts = Number(summary.total_products);
 
   const stockPercent = (value) =>
-    totalProducts > 0
-      ? (Number(value) / totalProducts) * 100
-      : 0;
+    totalProducts > 0 ? (Number(value) / totalProducts) * 100 : 0;
 
   const clearFilters = () => {
     setSearch("");
@@ -308,54 +282,20 @@ export default function AnalyticsPage() {
 
   return (
     <div className="analytics-page">
-      <aside className="analytics-sidebar">
-        <div className="analytics-brand">
-          <div className="analytics-logo">▣</div>
-          <div>
-            <strong>StockFlow</strong>
-            <small>Inventory Management</small>
-          </div>
-        </div>
-
-        <nav className="analytics-nav">
-          <Link href="/">◫ Dashboard</Link>
-          <Link href="/#inventory">▤ Inventory</Link>
-          <Link href="/#stock-alerts">⚠ Stock Alerts</Link>
-          <Link className="selected" href="/analytics">
-            ▥ Analytics & Reports
-          </Link>
-        </nav>
-
-        <div className="analytics-sidebar-footer">
-          <span className="analytics-live-dot" />
-          Docker Compose Environment
-          <small>
-            Next.js · Express
-            <br />
-            PostgreSQL · Redis · Nginx
-          </small>
-        </div>
-      </aside>
-
       <main className="analytics-main">
         <header className="analytics-topbar">
           <div>
-            <p className="analytics-eyebrow">
-              STOCKFLOW / ANALYTICS
-            </p>
-
-            <h1>Analytics & Reports</h1>
+            <h1>Analytics &amp; Reports</h1>
 
             <p className="analytics-subtitle">
-              Understand your inventory value, stock levels
-              and category performance.
+              Understand your inventory value, stock levels and category
+              performance.
             </p>
 
             <p className="analytics-update">
               <span className="analytics-live-dot" />
               Auto-refresh every 30 seconds
-              {lastUpdated &&
-                ` · Updated ${lastUpdated.toLocaleTimeString()}`}
+              {lastUpdated && ` · Updated ${lastUpdated.toLocaleTimeString()}`}
             </p>
           </div>
 
@@ -368,7 +308,7 @@ export default function AnalyticsPage() {
               await loadAnalytics(undefined, true);
             }}
           >
-            {refreshing ? "Refreshing..." : "↻ Refresh"}
+            {refreshing ? "Refreshing..." : "↻ Refresh Analytics"}
           </button>
         </header>
 
@@ -380,59 +320,46 @@ export default function AnalyticsPage() {
 
         <section className="analytics-metrics">
           <MetricCard
+            hero
             label="Inventory Value"
-            value={
-              loading
-                ? "..."
-                : money(summary.inventory_value)
-            }
+            value={loading ? "..." : money(summary.inventory_value)}
             description="Total value of current stock"
-            icon="💰"
+            icon="◈"
           />
 
           <MetricCard
             label="Total Products"
-            value={
-              loading ? "..." : number(summary.total_products)
-            }
+            value={loading ? "..." : number(summary.total_products)}
             description="Unique product records"
-            icon="📦"
+            icon="◫"
           />
 
           <MetricCard
             label="Total Units"
-            value={
-              loading ? "..." : number(summary.total_units)
-            }
+            value={loading ? "..." : number(summary.total_units)}
             description="Units across all products"
-            icon="📊"
+            icon="▤"
           />
 
           <MetricCard
             label="Low Stock"
-            value={
-              loading ? "..." : number(summary.low_stock)
-            }
+            value={loading ? "..." : number(summary.low_stock)}
             description="Products needing restocking"
-            icon="⚠️"
+            icon="!"
           />
 
           <MetricCard
             label="Out of Stock"
-            value={
-              loading ? "..." : number(summary.out_of_stock)
-            }
+            value={loading ? "..." : number(summary.out_of_stock)}
             description="Products with zero units"
-            icon="🚨"
+            icon="×"
           />
 
           <MetricCard
             label="Healthy Stock"
-            value={
-              loading ? "..." : number(summary.in_stock)
-            }
+            value={loading ? "..." : number(summary.in_stock)}
             description="Products above reorder level"
-            icon="✅"
+            icon="✓"
           />
         </section>
 
@@ -441,9 +368,7 @@ export default function AnalyticsPage() {
             <div className="analytics-panel-header">
               <div>
                 <h2>Inventory Value by Category</h2>
-                <p>
-                  Stock value calculated as price × quantity.
-                </p>
+                <p>Stock value calculated as price × quantity.</p>
               </div>
             </div>
 
@@ -459,23 +384,16 @@ export default function AnalyticsPage() {
             <div className="analytics-panel-header">
               <div>
                 <h2>Stock Distribution</h2>
-                <p>
-                  Product counts by current stock status.
-                </p>
+                <p>Product counts by current stock status.</p>
               </div>
             </div>
 
             <div className="analytics-distribution">
               {stockDistribution.map((item) => (
-                <div
-                  className="analytics-distribution-item"
-                  key={item.name}
-                >
+                <div className="analytics-distribution-item" key={item.name}>
                   <div className="analytics-distribution-label">
                     <span>
-                      <i
-                        className={`analytics-status-dot ${item.className}`}
-                      />
+                      <i className={`analytics-status-dot ${item.className}`} />
                       {item.name}
                     </span>
 
@@ -504,9 +422,7 @@ export default function AnalyticsPage() {
             <div className="analytics-panel-header">
               <div>
                 <h2>Top 10 Products by Stock Value</h2>
-                <p>
-                  Products with the highest inventory value.
-                </p>
+                <p>Products with the highest inventory value.</p>
               </div>
             </div>
 
@@ -522,9 +438,7 @@ export default function AnalyticsPage() {
             <div className="analytics-panel-header">
               <div>
                 <h2>Category Summary</h2>
-                <p>
-                  Products, units and inventory value.
-                </p>
+                <p>Products, units and inventory value.</p>
               </div>
             </div>
 
@@ -541,7 +455,9 @@ export default function AnalyticsPage() {
                 <tbody>
                   {data.categories.map((category) => (
                     <tr key={category.id ?? "uncategorized"}>
-                      <td>{category.name}</td>
+                      <td>
+                        <strong>{category.name}</strong>
+                      </td>
                       <td>{number(category.product_count)}</td>
                       <td>{number(category.total_units)}</td>
                       <td>{money(category.inventory_value)}</td>
@@ -565,9 +481,7 @@ export default function AnalyticsPage() {
           <div className="analytics-report-heading">
             <div>
               <h2>Inventory Report</h2>
-              <p>
-                Search, filter and export your inventory.
-              </p>
+              <p>Search, filter and export your inventory.</p>
             </div>
 
             <button
@@ -585,17 +499,13 @@ export default function AnalyticsPage() {
               type="search"
               placeholder="Search product or SKU..."
               value={search}
-              onChange={(event) =>
-                setSearch(event.target.value)
-              }
+              onChange={(event) => setSearch(event.target.value)}
               aria-label="Search report"
             />
 
             <select
               value={categoryFilter}
-              onChange={(event) =>
-                setCategoryFilter(event.target.value)
-              }
+              onChange={(event) => setCategoryFilter(event.target.value)}
               aria-label="Filter report by category"
             >
               <option value="all">All Categories</option>
@@ -612,17 +522,13 @@ export default function AnalyticsPage() {
 
             <select
               value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value)
-              }
+              onChange={(event) => setStatusFilter(event.target.value)}
               aria-label="Filter report by stock status"
             >
               <option value="all">All Stock Statuses</option>
               <option value="In Stock">In Stock</option>
               <option value="Low Stock">Low Stock</option>
-              <option value="Out of Stock">
-                Out of Stock
-              </option>
+              <option value="Out of Stock">Out of Stock</option>
             </select>
 
             <button
@@ -640,9 +546,7 @@ export default function AnalyticsPage() {
               {number(data.report.length)} products
             </span>
 
-            <strong>
-              Filtered Value: {money(filteredValue)}
-            </strong>
+            <strong>Filtered Value: {money(filteredValue)}</strong>
           </div>
 
           <div className="analytics-table-scroll">
@@ -697,7 +601,7 @@ export default function AnalyticsPage() {
         </section>
 
         <footer className="analytics-footer">
-          <span>StockFlow Analytics & Reports</span>
+          <span>StockFlow Analytics &amp; Reports</span>
           <span>Powered by PostgreSQL and Docker Compose</span>
         </footer>
       </main>

@@ -2,8 +2,25 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import {
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+} from "recharts";
 
 const REFRESH_INTERVAL = 15000;
+
+const CATEGORY_COLORS = [
+  "#2563eb",
+  "#16a34a",
+  "#f59e0b",
+  "#6366f1",
+  "#dc2626",
+  "#f05223",
+  "#0891b2",
+];
 
 const emptyForm = {
   name: "",
@@ -22,11 +39,36 @@ const emptyStats = {
 };
 
 function formatMoney(value) {
-  return new Intl.NumberFormat("en-LK", {
-    style: "currency",
-    currency: "LKR",
-    maximumFractionDigits: 2,
-  }).format(Number(value) || 0);
+  return (
+    "Rs. " +
+    Number(value || 0).toLocaleString("en-LK", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  );
+}
+
+function formatCompactMoney(value) {
+  const num = Number(value) || 0;
+  if (Math.abs(num) >= 1_000_000) {
+    return `Rs. ${(num / 1_000_000).toFixed(2)}M`;
+  }
+  if (Math.abs(num) >= 1_000) {
+    return `Rs. ${(num / 1_000).toFixed(1)}K`;
+  }
+  return `Rs. ${num.toLocaleString("en-LK", { maximumFractionDigits: 0 })}`;
+}
+
+function timeAgo(value) {
+  if (!value) return "Recently";
+  const diff = Math.max(0, Date.now() - new Date(value).getTime());
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
 function getStockStatus(product) {
@@ -41,6 +83,7 @@ function getStockStatus(product) {
 async function apiRequest(url, options = {}) {
   const response = await fetch(url, {
     ...options,
+    credentials: "include",
     cache: "no-store",
     headers: {
       "Content-Type": "application/json",
@@ -51,9 +94,7 @@ async function apiRequest(url, options = {}) {
   const result = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(
-      result.error || `Request failed (${response.status})`
-    );
+    throw new Error(result.error || `Request failed (${response.status})`);
   }
 
   return result;
@@ -62,6 +103,7 @@ async function apiRequest(url, options = {}) {
 export default function Home() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [movements, setMovements] = useState([]);
   const [stats, setStats] = useState(emptyStats);
 
   const [loading, setLoading] = useState(true);
@@ -76,20 +118,32 @@ export default function Home() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [perfMetric, setPerfMetric] = useState("value");
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("search");
+      if (q) setSearch(q);
+    }
+  }, []);
+
   const loadData = useCallback(async (showSpinner = false) => {
     if (showSpinner) setRefreshing(true);
 
     try {
-      const [dashboard, productResult, categoryResult] =
+      const [dashboard, productResult, categoryResult, movementResult] =
         await Promise.all([
           apiRequest("/api/dashboard"),
           apiRequest("/api/products"),
           apiRequest("/api/categories"),
+          apiRequest("/api/stock-movements?limit=5").catch(() => ({
+            data: [],
+          })),
         ]);
 
       if (
@@ -103,6 +157,9 @@ export default function Home() {
       setStats(dashboard.data);
       setProducts(productResult.data);
       setCategories(categoryResult.data);
+      setMovements(
+        Array.isArray(movementResult?.data) ? movementResult.data : []
+      );
       setLastUpdated(new Date());
       setError("");
     } catch (err) {
@@ -136,8 +193,7 @@ export default function Home() {
         String(product.category_id) === categoryFilter;
 
       const matchesStatus =
-        statusFilter === "all" ||
-        getStockStatus(product) === statusFilter;
+        statusFilter === "all" || getStockStatus(product) === statusFilter;
 
       return matchesSearch && matchesCategory && matchesStatus;
     });
@@ -146,9 +202,7 @@ export default function Home() {
   const lowStockProducts = useMemo(() => {
     return products
       .filter((product) => getStockStatus(product) !== "in")
-      .sort(
-        (a, b) => Number(a.quantity) - Number(b.quantity)
-      );
+      .sort((a, b) => Number(a.quantity) - Number(b.quantity));
   }, [products]);
 
   const outOfStockCount = products.filter(
@@ -158,6 +212,121 @@ export default function Home() {
   const healthyStockCount = products.filter(
     (product) => getStockStatus(product) === "in"
   ).length;
+
+  const totalCount = products.length;
+  const healthPct =
+    totalCount > 0 ? Math.round((healthyStockCount / totalCount) * 100) : 100;
+  const lowPct = totalCount > 0 ? 100 - healthPct : 0;
+
+  const categoryBreakdown = useMemo(() => {
+    const map = new Map();
+
+    categories.forEach((cat) => {
+      map.set(cat.id, {
+        id: cat.id,
+        name: cat.name,
+        count: 0,
+        units: 0,
+        value: 0,
+      });
+    });
+
+    products.forEach((product) => {
+      const key = product.category_id ?? "uncategorized";
+      if (!map.has(key)) {
+        map.set(key, {
+          id: key,
+          name: "Uncategorized",
+          count: 0,
+          units: 0,
+          value: 0,
+        });
+      }
+      const entry = map.get(key);
+      const qty = Number(product.quantity) || 0;
+      const price = Number(product.price) || 0;
+      entry.count += 1;
+      entry.units += qty;
+      entry.value += qty * price;
+    });
+
+    const list = Array.from(map.values())
+      .filter((item) => item.count > 0 || item.id !== "uncategorized")
+      .sort((a, b) => b.value - a.value);
+
+    const totalProducts = list.reduce((sum, item) => sum + item.count, 0);
+
+    return list.map((item, idx) => ({
+      ...item,
+      color: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
+      share:
+        totalProducts > 0 ? Math.round((item.count / totalProducts) * 100) : 0,
+    }));
+  }, [products, categories]);
+
+  const topCategoryByCount = useMemo(() => {
+    if (!categoryBreakdown.length) return null;
+    return [...categoryBreakdown].sort((a, b) => b.count - a.count)[0];
+  }, [categoryBreakdown]);
+
+  const highestValueCategory = categoryBreakdown[0] || null;
+
+  const performanceBars = useMemo(() => {
+    const items = [...categoryBreakdown]
+      .sort((a, b) =>
+        perfMetric === "value" ? b.value - a.value : b.units - a.units
+      )
+      .slice(0, 6);
+
+    const maxVal = Math.max(
+      1,
+      ...items.map((item) => (perfMetric === "value" ? item.value : item.units))
+    );
+    const avgVal =
+      items.length > 0
+        ? items.reduce(
+            (sum, item) =>
+              sum + (perfMetric === "value" ? item.value : item.units),
+            0
+          ) / items.length
+        : 0;
+
+    return {
+      items: items.map((item, idx) => {
+        const raw = perfMetric === "value" ? item.value : item.units;
+        const segments = raw > 0 ? Math.max(1, Math.round((raw / maxVal) * 6)) : 1;
+        return {
+          ...item,
+          raw,
+          segments,
+          isTop: idx === 0 && raw > 0,
+        };
+      }),
+      avgVal,
+    };
+  }, [categoryBreakdown, perfMetric]);
+
+  const activityItems = useMemo(() => {
+    if (movements.length > 0) {
+      return movements.slice(0, 5).map((m) => ({
+        id: `mov-${m.id}`,
+        title: m.product_name || "Stock Movement",
+        subtitle: `${m.movement_type === "IN" ? "+" : "-"}${m.quantity} units · ${
+          m.reason || m.movement_type
+        }`,
+        time: timeAgo(m.created_at),
+        isOut: m.movement_type === "OUT",
+      }));
+    }
+
+    return lowStockProducts.slice(0, 5).map((p) => ({
+      id: `alert-${p.id}`,
+      title: p.name,
+      subtitle: `${p.quantity} units left (reorder at ${p.reorder_level})`,
+      time: "Attention needed",
+      isOut: getStockStatus(p) === "out",
+    }));
+  }, [movements, lowStockProducts]);
 
   function openAdd() {
     setEditingId(null);
@@ -203,9 +372,7 @@ export default function Home() {
     const payload = {
       name: form.name.trim(),
       sku: form.sku.trim(),
-      category_id: form.category_id
-        ? Number(form.category_id)
-        : null,
+      category_id: form.category_id ? Number(form.category_id) : null,
       price: Number(form.price),
       quantity: Number(form.quantity),
       reorder_level: Number(form.reorder_level),
@@ -215,9 +382,7 @@ export default function Home() {
 
     try {
       await apiRequest(
-        isEditing
-          ? `/api/products/${editingId}`
-          : "/api/products",
+        isEditing ? `/api/products/${editingId}` : "/api/products",
         {
           method: isEditing ? "PUT" : "POST",
           body: JSON.stringify(payload),
@@ -273,189 +438,515 @@ export default function Home() {
     setStatusFilter("all");
   }
 
-  const cards = [
-    {
-      label: "Total Products",
-      value: Number(stats.total_products),
-      icon: "📦",
-      color: "blue",
-      description: "Products in inventory",
-    },
-    {
-      label: "Inventory Value",
-      value: formatMoney(stats.inventory_value),
-      icon: "💰",
-      color: "green",
-      description: "Current stock value",
-    },
-    {
-      label: "Low Stock",
-      value: lowStockProducts.filter(
-        (product) => getStockStatus(product) === "low"
-      ).length,
-      icon: "⚠️",
-      color: "orange",
-      description: "Products below threshold",
-    },
-    {
-      label: "Out of Stock",
-      value: outOfStockCount,
-      icon: "🚨",
-      color: "red",
-      description: "Products with zero quantity",
-    },
-    {
-      label: "Categories",
-      value: Number(stats.total_categories),
-      icon: "🗂️",
-      color: "purple",
-      description: "Available categories",
-    },
-    {
-      label: "Healthy Stock",
-      value: healthyStockCount,
-      icon: "✅",
-      color: "teal",
-      description: "Products above reorder level",
-    },
-  ];
+  const donutData = categoryBreakdown.filter((item) => item.count > 0);
 
   return (
     <div className="dashboard">
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-icon">▣</span>
-
-          <div>
-            <h2>StockFlow</h2>
-            <p>Inventory Management</p>
-          </div>
-        </div>
-
-        {/* MAIN NAVIGATION */}
-        <nav className="navigation">
-          <a className="nav-link active" href="#dashboard">
-            ◫ Dashboard
-          </a>
-
-          <a className="nav-link" href="#inventory">
-            ▤ Inventory
-          </a>
-
-          <a className="nav-link" href="#stock-alerts">
-            ⚠ Stock Alerts
-          </a>
-
-          <Link className="nav-link" href="/analytics">
-            ▥ Analytics & Reports
-          </Link>
-        </nav>
-
-        <div className="sidebar-footer">
-          <span className="online-indicator" />
-          Docker Environment
-
-          <p>
-            Next.js · Express
-            <br />
-            PostgreSQL · Redis · Nginx
-          </p>
-        </div>
-      </aside>
-
       <main className="main-content" id="dashboard">
-        <header className="topbar">
-          <div>
-            <p className="eyebrow">
-              STOCKFLOW / OVERVIEW
-            </p>
-
-            <h1>Inventory Dashboard</h1>
-
-            <p className="subtitle">
-              Monitor inventory, manage products and track stock.
-            </p>
-
+        <div className="dash-subbar">
+          <div className="dash-subbar-left">
+            <h2 className="dash-subbar-title">Inventory Overview</h2>
             <div className="refresh-info">
               <span className="refresh-dot" />
-
               Auto-refresh every 15 seconds
-
               {lastUpdated && (
-                <span>
-                  {" "}· Last updated{" "}
-                  {lastUpdated.toLocaleTimeString()}
-                </span>
+                <span> · Last updated {lastUpdated.toLocaleTimeString()}</span>
               )}
             </div>
           </div>
 
-          <button
-            className="refresh-button"
-            type="button"
-            onClick={() => loadData(true)}
-            disabled={refreshing || loading}
-          >
-            ↻ {refreshing ? "Refreshing..." : "Refresh Data"}
-          </button>
-        </header>
+          <div className="dash-subbar-actions">
+            <button
+              className="refresh-button"
+              type="button"
+              onClick={() => loadData(true)}
+              disabled={refreshing || loading}
+            >
+              ↻ {refreshing ? "Refreshing..." : "Refresh Data"}
+            </button>
+
+            <button
+              className="primary-button"
+              type="button"
+              onClick={openAdd}
+            >
+              + Add Product
+            </button>
+          </div>
+        </div>
 
         {notice && (
-          <div
-            className="notice success-notice"
-            role="status"
-          >
+          <div className="notice success-notice" role="status">
             {notice}
           </div>
         )}
 
         {error && (
-          <div
-            className="notice error-notice"
-            role="alert"
-          >
+          <div className="notice error-notice" role="alert">
             {error}
           </div>
         )}
 
-        {/* DASHBOARD STATISTICS */}
-        <section className="stats-grid">
-          {cards.map((card) => (
-            <div className="stat-card" key={card.label}>
-              <div className="stat-card-top">
-                <span className="stat-title">
-                  {card.label}
-                </span>
+        {/* ROW 1: 2x2 KPI BENTO + CATEGORY DONUT */}
+        <section className="bento-top-grid">
+          <div className="kpi-shell-card">
+            <div className="stats-grid">
+              <article className="stat-card hero">
+                <div>
+                  <div className="stat-card-top">
+                    <div className="stat-card-label-group">
+                      <span className="stat-icon hero-icon" aria-hidden="true">
+                        ◫
+                      </span>
+                      <span className="stat-title">Total Products</span>
+                    </div>
+                    <a
+                      href="#inventory"
+                      className="stat-jump"
+                      title="Jump to products"
+                      aria-label="Jump to products"
+                    >
+                      ↗
+                    </a>
+                  </div>
 
-                <span
-                  className={`stat-icon ${card.color}`}
-                >
-                  {card.icon}
-                </span>
+                  <h2 className="stat-value">
+                    {loading ? "..." : Number(stats.total_products).toLocaleString()}
+                  </h2>
+                </div>
+
+                <div>
+                  <div className="stat-divider" />
+                  <div className="stat-meta-row">
+                    <span className="stat-pill hero-pill">
+                      {healthyStockCount} healthy
+                    </span>
+                    <span className="stat-delta">{healthPct}% in stock ↗</span>
+                  </div>
+                </div>
+              </article>
+
+              <article className="stat-card">
+                <div>
+                  <div className="stat-card-top">
+                    <div className="stat-card-label-group">
+                      <span className="stat-icon blue" aria-hidden="true">
+                        ▤
+                      </span>
+                      <span className="stat-title">Categories</span>
+                    </div>
+                    <Link
+                      href="/analytics"
+                      className="stat-jump"
+                      title="View category analytics"
+                      aria-label="View category analytics"
+                    >
+                      ↗
+                    </Link>
+                  </div>
+
+                  <h2 className="stat-value">
+                    {loading
+                      ? "..."
+                      : String(Number(stats.total_categories)).padStart(2, "0")}
+                  </h2>
+                </div>
+
+                <div>
+                  <div className="stat-divider" />
+                  <div className="stat-meta-row">
+                    <span className="stat-pill good">Active</span>
+                    <span className="stat-delta good">
+                      {donutData.length} populated ↗
+                    </span>
+                  </div>
+                </div>
+              </article>
+
+              <article className="stat-card">
+                <div>
+                  <div className="stat-card-top">
+                    <div className="stat-card-label-group">
+                      <span className="stat-icon indigo" aria-hidden="true">
+                        ◈
+                      </span>
+                      <span className="stat-title">Inventory Value</span>
+                    </div>
+                    <Link
+                      href="/analytics"
+                      className="stat-jump"
+                      title="View valuation analytics"
+                      aria-label="View valuation analytics"
+                    >
+                      ↗
+                    </Link>
+                  </div>
+
+                  <h2
+                    className="stat-value"
+                    title={formatMoney(stats.inventory_value)}
+                  >
+                    {loading ? "..." : formatCompactMoney(stats.inventory_value)}
+                  </h2>
+                </div>
+
+                <div>
+                  <div className="stat-divider" />
+                  <div className="stat-meta-row">
+                    <span className="stat-pill good">Valuation</span>
+                    <span className="stat-delta good">Live total ↗</span>
+                  </div>
+                </div>
+              </article>
+
+              <article className="stat-card">
+                <div>
+                  <div className="stat-card-top">
+                    <div className="stat-card-label-group">
+                      <span className="stat-icon red" aria-hidden="true">
+                        !
+                      </span>
+                      <span className="stat-title">Low Stock</span>
+                    </div>
+                    <a
+                      href="#stock-alerts"
+                      className="stat-jump"
+                      title="Jump to stock alerts"
+                      aria-label="Jump to stock alerts"
+                    >
+                      ↗
+                    </a>
+                  </div>
+
+                  <h2 className="stat-value">
+                    {loading ? "..." : lowStockProducts.length}
+                  </h2>
+                </div>
+
+                <div>
+                  <div className="stat-divider" />
+                  <div className="stat-meta-row">
+                    <span
+                      className={`stat-pill ${
+                        lowStockProducts.length > 0 ? "warn" : "good"
+                      }`}
+                    >
+                      {outOfStockCount} out of stock
+                    </span>
+                    <span
+                      className={`stat-delta ${
+                        lowStockProducts.length > 0 ? "warn" : "good"
+                      }`}
+                    >
+                      {lowStockProducts.length > 0 ? "Reorder" : "Optimal"}
+                    </span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          {/* RIGHT: INVENTORY BY CATEGORY DONUT */}
+          <article className="bento-card">
+            <div className="bento-card-header">
+              <div>
+                <h2>Inventory by Category</h2>
+                <p>Product distribution across inventory</p>
+              </div>
+              <Link
+                href="/analytics"
+                className="bento-more"
+                title="Open Analytics"
+                aria-label="Open Analytics"
+              >
+                •••
+              </Link>
+            </div>
+
+            <div className="donut-body">
+              <div className="donut-chart-wrap">
+                {donutData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={donutData}
+                        dataKey="count"
+                        nameKey="name"
+                        innerRadius={56}
+                        outerRadius={82}
+                        paddingAngle={2}
+                        stroke="none"
+                      >
+                        {donutData.map((entry) => (
+                          <Cell key={entry.id} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(val, name) => [`${val} products`, name]}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      borderRadius: "50%",
+                      border: "14px solid #f0f2f5",
+                    }}
+                  />
+                )}
+
+                <div className="donut-center">
+                  <strong>
+                    {loading ? "—" : Number(stats.total_products).toLocaleString()}
+                  </strong>
+                  <span>Products</span>
+                </div>
               </div>
 
-              <h2 className="stat-value">
-                {loading ? "..." : card.value}
-              </h2>
+              <div className="donut-legend">
+                {donutData.slice(0, 5).map((item) => (
+                  <div className="donut-legend-row" key={item.id}>
+                    <span className="donut-legend-name" title={item.name}>
+                      <i
+                        className="donut-dot"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      {item.name}
+                    </span>
+                    <strong>{item.share}%</strong>
+                  </div>
+                ))}
 
-              <p className="stat-description">
-                {card.description}
-              </p>
+                {donutData.length === 0 && !loading && (
+                  <span style={{ fontSize: 12, color: "#9ca3af" }}>
+                    No category data yet.
+                  </span>
+                )}
+              </div>
             </div>
-          ))}
+
+            <div className="donut-summary-strip">
+              <div>
+                <span>Top Category</span>
+                <strong>{topCategoryByCount?.name || "—"}</strong>
+              </div>
+              <div>
+                <span>Total Categories</span>
+                <strong>{Number(stats.total_categories)}</strong>
+              </div>
+              <div>
+                <span>Highest Value</span>
+                <strong>
+                  {highestValueCategory
+                    ? formatCompactMoney(highestValueCategory.value)
+                    : "—"}
+                </strong>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        {/* ROW 2: CATEGORY PERFORMANCE + STOCK STATUS + RECENT ACTIVITY */}
+        <section className="bento-mid-grid">
+          <article className="bento-card">
+            <div className="bento-card-header">
+              <div>
+                <h2>Category Performance</h2>
+                <p>
+                  {perfMetric === "value"
+                    ? "Total inventory value per category"
+                    : "Total stock units per category"}
+                </p>
+              </div>
+
+              <div className="segmented-pills">
+                <button
+                  type="button"
+                  className={`seg-pill ${perfMetric === "value" ? "active" : ""}`}
+                  onClick={() => setPerfMetric("value")}
+                >
+                  By Value
+                </button>
+                <button
+                  type="button"
+                  className={`seg-pill ${perfMetric === "units" ? "active" : ""}`}
+                  onClick={() => setPerfMetric("units")}
+                >
+                  By Units
+                </button>
+              </div>
+            </div>
+
+            <div className="pill-chart-box">
+              <div className="pill-avg-line">
+                <span className="pill-avg-badge">
+                  Avg{" "}
+                  {perfMetric === "value"
+                    ? formatCompactMoney(performanceBars.avgVal)
+                    : `${Math.round(performanceBars.avgVal)} units`}
+                </span>
+                <span className="pill-avg-rule" />
+              </div>
+
+              {performanceBars.items.length > 0 ? (
+                <div className="pill-columns">
+                  {performanceBars.items.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`pill-col ${item.isTop ? "top" : ""}`}
+                      title={`${item.name}: ${
+                        perfMetric === "value"
+                          ? formatMoney(item.value)
+                          : `${item.units} units`
+                      }`}
+                    >
+                      <span className="pill-col-val">
+                        {perfMetric === "value"
+                          ? formatCompactMoney(item.raw)
+                          : item.raw.toLocaleString()}
+                      </span>
+
+                      {item.isTop && <span className="pill-top-dot" />}
+
+                      <div className="pill-stack">
+                        {Array.from({ length: item.segments }).map((_, i) => (
+                          <span
+                            key={i}
+                            className={`pill-block ${
+                              i >= 4
+                                ? "peak"
+                                : i >= 2
+                                  ? "lvl-3"
+                                  : i >= 1
+                                    ? "lvl-2"
+                                    : ""
+                            }`}
+                          />
+                        ))}
+                      </div>
+
+                      <span className="pill-col-label">{item.name}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p style={{ fontSize: 12.5, color: "#9ca3af", margin: "24px 0" }}>
+                  No category metrics available yet.
+                </p>
+              )}
+            </div>
+          </article>
+
+          <article className="bento-card">
+            <div className="bento-card-header">
+              <div>
+                <h2>Stock Status</h2>
+                <p>Current health overview</p>
+              </div>
+              <Link
+                href="/analytics"
+                className="bento-more"
+                aria-label="View stock analytics"
+              >
+                •••
+              </Link>
+            </div>
+
+            <div className="status-metric-block">
+              <div className="status-metric-label">
+                <i className="status-metric-dot in" />
+                In Stock
+              </div>
+              <div className="status-metric-num">
+                <strong>{healthyStockCount}</strong>
+                <span className="good">{healthPct}%</span>
+              </div>
+              <div className="status-track">
+                <div
+                  className="status-fill in"
+                  style={{ width: `${healthPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="status-metric-block">
+              <div className="status-metric-label">
+                <i className="status-metric-dot low" />
+                Low &amp; Out of Stock
+              </div>
+              <div className="status-metric-num">
+                <strong>{lowStockProducts.length}</strong>
+                <span className="bad">{lowPct}%</span>
+              </div>
+              <div className="status-track">
+                <div
+                  className="status-fill low"
+                  style={{ width: `${lowPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="status-summary-rows">
+              <div className="status-summary-row">
+                <span>Total Items</span>
+                <strong>{Number(stats.total_products).toLocaleString()}</strong>
+              </div>
+              <div className="status-summary-row">
+                <span>Inventory Health</span>
+                <strong>{healthPct}%</strong>
+              </div>
+            </div>
+          </article>
+
+          <article className="bento-card">
+            <div className="bento-card-header">
+              <div>
+                <h2>Recent Activity</h2>
+                <p>Latest stock updates</p>
+              </div>
+              <Link
+                href="/stock-movements"
+                className="bento-more"
+                aria-label="Open stock movements"
+              >
+                •••
+              </Link>
+            </div>
+
+            {activityItems.length > 0 ? (
+              <div className="activity-timeline">
+                {activityItems.map((act) => (
+                  <div className="activity-item" key={act.id}>
+                    <span
+                      className={`activity-node ${act.isOut ? "out" : ""}`}
+                      aria-hidden="true"
+                    >
+                      {act.isOut ? "•" : "✓"}
+                    </span>
+                    <div className="activity-content">
+                      <strong>{act.title}</strong>
+                      <span>{act.subtitle}</span>
+                      <small>{act.time}</small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ fontSize: 12.5, color: "#9ca3af", margin: "12px 0" }}>
+                All products are stocked and no recent movements logged.
+              </p>
+            )}
+          </article>
         </section>
 
         {/* STOCK ALERTS */}
-        <section
-          className="stock-alerts-panel"
-          id="stock-alerts"
-        >
+        <section className="stock-alerts-panel" id="stock-alerts">
           <div className="alerts-header">
             <div>
-              <h2>⚠ Stock Alerts</h2>
-              <p>
-                Products that need attention or restocking.
-              </p>
+              <h2>Stock Alerts</h2>
+              <p>Products that need attention or restocking.</p>
             </div>
 
             <span className="alert-count">
@@ -464,9 +955,7 @@ export default function Home() {
           </div>
 
           {loading ? (
-            <p className="alerts-empty">
-              Loading alerts...
-            </p>
+            <p className="alerts-empty">Loading alerts...</p>
           ) : lowStockProducts.length === 0 ? (
             <div className="all-good">
               <span>✓</span>
@@ -478,28 +967,19 @@ export default function Home() {
                 const status = getStockStatus(product);
 
                 return (
-                  <div
-                    className="alert-item"
-                    key={product.id}
-                  >
+                  <div className="alert-item" key={product.id}>
                     <div className="alert-product">
                       <strong>{product.name}</strong>
-
-                      <small>
-                        SKU: {product.sku}
-                      </small>
+                      <small>SKU: {product.sku}</small>
                     </div>
 
                     <div className="alert-details">
                       <span
-                        className={`status-badge ${status === "out"
-                            ? "status-out"
-                            : "status-low"
-                          }`}
+                        className={`status-badge ${
+                          status === "out" ? "status-out" : "status-low"
+                        }`}
                       >
-                        {status === "out"
-                          ? "Out of Stock"
-                          : "Low Stock"}
+                        {status === "out" ? "Out of Stock" : "Low Stock"}
                       </span>
 
                       <span className="alert-quantity">
@@ -522,17 +1002,11 @@ export default function Home() {
         </section>
 
         {/* PRODUCT INVENTORY */}
-        <section
-          className="inventory-panel"
-          id="inventory"
-        >
+        <section className="inventory-panel" id="inventory">
           <div className="panel-heading">
             <div>
               <h2>Product Inventory</h2>
-
-              <p>
-                Search, filter and manage your products.
-              </p>
+              <p>Search, filter and manage your products.</p>
             </div>
 
             <button
@@ -544,36 +1018,26 @@ export default function Home() {
             </button>
           </div>
 
-          {/* SEARCH AND FILTERS */}
           <div className="inventory-toolbar">
             <input
               type="search"
               className="search-input"
               placeholder="Search by name or SKU..."
               value={search}
-              onChange={(event) =>
-                setSearch(event.target.value)
-              }
+              onChange={(event) => setSearch(event.target.value)}
               aria-label="Search products"
             />
 
             <select
               className="filter-select"
               value={categoryFilter}
-              onChange={(event) =>
-                setCategoryFilter(event.target.value)
-              }
+              onChange={(event) => setCategoryFilter(event.target.value)}
               aria-label="Filter by category"
             >
-              <option value="all">
-                All Categories
-              </option>
+              <option value="all">All Categories</option>
 
               {categories.map((category) => (
-                <option
-                  key={category.id}
-                  value={String(category.id)}
-                >
+                <option key={category.id} value={String(category.id)}>
                   {category.name}
                 </option>
               ))}
@@ -582,14 +1046,10 @@ export default function Home() {
             <select
               className="filter-select"
               value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value)
-              }
+              onChange={(event) => setStatusFilter(event.target.value)}
               aria-label="Filter by stock status"
             >
-              <option value="all">
-                All Stock Statuses
-              </option>
+              <option value="all">All Stock Statuses</option>
               <option value="in">In Stock</option>
               <option value="low">Low Stock</option>
               <option value="out">Out of Stock</option>
@@ -606,23 +1066,13 @@ export default function Home() {
 
           <div className="inventory-summary">
             <span>
-              Showing{" "}
-              <strong>
-                {filteredProducts.length}
-              </strong>{" "}
-              of{" "}
-              <strong>{products.length}</strong>{" "}
-              products
+              Showing <strong>{filteredProducts.length}</strong> of{" "}
+              <strong>{products.length}</strong> products
             </span>
 
-            <span>
-              {refreshing
-                ? "Updating..."
-                : "Data synchronized"}
-            </span>
+            <span>{refreshing ? "Updating..." : "Data synchronized"}</span>
           </div>
 
-          {/* INVENTORY TABLE */}
           <div className="table-wrapper">
             <table className="inventory-table">
               <thead>
@@ -640,77 +1090,56 @@ export default function Home() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan={7}
-                      className="empty-state"
-                    >
+                    <td colSpan={7} className="empty-state">
                       Loading inventory...
                     </td>
                   </tr>
                 ) : filteredProducts.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={7}
-                      className="empty-state"
-                    >
+                    <td colSpan={7} className="empty-state">
                       No matching products found.
                     </td>
                   </tr>
                 ) : (
                   filteredProducts.map((product) => {
-                    const status =
-                      getStockStatus(product);
+                    const status = getStockStatus(product);
 
                     const category = categories.find(
-                      (item) =>
-                        item.id === product.category_id
+                      (item) => item.id === product.category_id
                     );
+
+                    const letter = (product.name || "P")[0].toUpperCase();
 
                     return (
                       <tr key={product.id}>
                         <td>
                           <div className="product-name">
-                            <span className="product-avatar">
-                              📦
-                            </span>
+                            <span className="product-avatar">{letter}</span>
 
                             <div>
-                              <strong>
-                                {product.name}
-                              </strong>
-
-                              <small>
-                                Product #{product.id}
-                              </small>
+                              <strong>{product.name}</strong>
+                              <small>Product #{product.id}</small>
                             </div>
                           </div>
                         </td>
 
-                        <td className="sku-cell">
-                          {product.sku}
-                        </td>
+                        <td className="sku-cell">{product.sku}</td>
 
-                        <td>
-                          {category?.name ||
-                            "Uncategorized"}
-                        </td>
+                        <td>{category?.name || "Uncategorized"}</td>
 
-                        <td>
-                          {formatMoney(product.price)}
-                        </td>
+                        <td>{formatMoney(product.price)}</td>
 
-                        <td>
-                          {product.quantity}
-                        </td>
+                        <td>{product.quantity}</td>
 
                         <td>
                           <span
-                            className={`status-badge ${status === "out"
+                            className={`status-badge ${
+                              status === "out"
                                 ? "status-out"
                                 : status === "low"
                                   ? "status-low"
                                   : "status-good"
-                              }`}
+                            }`}
                           >
                             {status === "out"
                               ? "Out of Stock"
@@ -725,9 +1154,7 @@ export default function Home() {
                             <button
                               className="edit-button"
                               type="button"
-                              onClick={() =>
-                                openEdit(product)
-                              }
+                              onClick={() => openEdit(product)}
                             >
                               Edit
                             </button>
@@ -735,12 +1162,8 @@ export default function Home() {
                             <button
                               className="delete-button"
                               type="button"
-                              disabled={
-                                deletingId === product.id
-                              }
-                              onClick={() =>
-                                deleteProduct(product)
-                              }
+                              disabled={deletingId === product.id}
+                              onClick={() => deleteProduct(product)}
                             >
                               {deletingId === product.id
                                 ? "Deleting..."
@@ -758,13 +1181,8 @@ export default function Home() {
         </section>
 
         <footer className="footer">
-          <span>
-            StockFlow Inventory Management
-          </span>
-
-          <span>
-            Docker Compose Full-Stack Project
-          </span>
+          <span>StockFlow Inventory Management</span>
+          <span>Docker Compose Full-Stack Project</span>
         </footer>
       </main>
 
@@ -773,10 +1191,7 @@ export default function Home() {
         <div
           className="modal-overlay"
           onMouseDown={(event) => {
-            if (
-              event.target === event.currentTarget &&
-              !saving
-            ) {
+            if (event.target === event.currentTarget && !saving) {
               setModalOpen(false);
             }
           }}
@@ -790,22 +1205,16 @@ export default function Home() {
             <div className="modal-header">
               <div>
                 <h2 id="product-modal-title">
-                  {editingId !== null
-                    ? "Edit Product"
-                    : "Add New Product"}
+                  {editingId !== null ? "Edit Product" : "Add New Product"}
                 </h2>
 
-                <p>
-                  Enter the product details below.
-                </p>
+                <p>Enter the product details below.</p>
               </div>
 
               <button
                 className="close-button"
                 type="button"
-                onClick={() =>
-                  setModalOpen(false)
-                }
+                onClick={() => setModalOpen(false)}
                 disabled={saving}
                 aria-label="Close form"
               >
@@ -813,13 +1222,9 @@ export default function Home() {
               </button>
             </div>
 
-            <form
-              className="product-form"
-              onSubmit={saveProduct}
-            >
+            <form className="product-form" onSubmit={saveProduct}>
               <label>
                 Product Name
-
                 <input
                   name="name"
                   value={form.name}
@@ -832,7 +1237,6 @@ export default function Home() {
 
               <label>
                 SKU
-
                 <input
                   name="sku"
                   value={form.sku}
@@ -845,21 +1249,15 @@ export default function Home() {
 
               <label>
                 Category
-
                 <select
                   name="category_id"
                   value={form.category_id}
                   onChange={updateField}
                 >
-                  <option value="">
-                    No Category
-                  </option>
+                  <option value="">No Category</option>
 
                   {categories.map((category) => (
-                    <option
-                      key={category.id}
-                      value={category.id}
-                    >
+                    <option key={category.id} value={category.id}>
                       {category.name}
                     </option>
                   ))}
@@ -868,8 +1266,7 @@ export default function Home() {
 
               <div className="form-grid">
                 <label>
-                  Price (LKR)
-
+                  Price (Rs.)
                   <input
                     type="number"
                     name="price"
@@ -884,7 +1281,6 @@ export default function Home() {
 
                 <label>
                   Quantity
-
                   <input
                     type="number"
                     name="quantity"
@@ -899,7 +1295,6 @@ export default function Home() {
 
               <label>
                 Reorder Level
-
                 <input
                   type="number"
                   name="reorder_level"
@@ -915,9 +1310,7 @@ export default function Home() {
                 <button
                   className="cancel-button"
                   type="button"
-                  onClick={() =>
-                    setModalOpen(false)
-                  }
+                  onClick={() => setModalOpen(false)}
                   disabled={saving}
                 >
                   Cancel

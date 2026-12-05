@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -34,12 +33,9 @@ export default function LoginPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.error || "Unable to log in."
-        );
+        throw new Error(result.error || "Unable to log in.");
       }
 
-      // Reload the app so AuthGate checks the new cookie.
       window.location.replace("/");
     } catch (err) {
       setError(err.message);
@@ -51,16 +47,33 @@ export default function LoginPage() {
     <div className="login-page">
       <div className="login-container">
         <div className="login-brand">
-          <div className="login-logo">▣</div>
+          <div className="login-logo" aria-hidden="true">
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="white"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 2L2 7l10 5 10-5-10-5z" />
+              <path d="M2 17l10 5 10-5" />
+              <path d="M2 12l10 5 10-5" />
+            </svg>
+          </div>
           <h1>StockFlow</h1>
-          <p>Inventory Management System</p>
+          <p>Inventory &amp; Procurement Suite</p>
         </div>
 
         <div className="login-card">
           <div className="login-heading">
+            <span className="login-badge">WORKSPACE SIGN IN</span>
             <h2>Welcome Back</h2>
             <p>
-              Sign in to access your inventory dashboard.
+              Sign in to manage inventory, suppliers, purchase orders, and live
+              analytics.
             </p>
           </div>
 
@@ -72,9 +85,7 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin}>
             <div className="login-field">
-              <label htmlFor="login-email">
-                Email Address
-              </label>
+              <label htmlFor="login-email">Email Address</label>
 
               <input
                 id="login-email"
@@ -82,17 +93,13 @@ export default function LoginPage() {
                 placeholder="admin@stockflow.com"
                 autoComplete="username"
                 value={email}
-                onChange={(event) =>
-                  setEmail(event.target.value)
-                }
+                onChange={(event) => setEmail(event.target.value)}
                 required
               />
             </div>
 
             <div className="login-field">
-              <label htmlFor="login-password">
-                Password
-              </label>
+              <label htmlFor="login-password">Password</label>
 
               <input
                 id="login-password"
@@ -100,30 +107,37 @@ export default function LoginPage() {
                 placeholder="Enter your password"
                 autoComplete="current-password"
                 value={password}
-                onChange={(event) =>
-                  setPassword(event.target.value)
-                }
+                onChange={(event) => setPassword(event.target.value)}
                 required
               />
             </div>
 
-            <button
-              className="login-submit"
-              type="submit"
-              disabled={loading}
-            >
-              {loading ? "Signing In..." : "Sign In"}
+            <button className="login-submit" type="submit" disabled={loading}>
+              {loading ? "Signing In..." : "Sign In to Workspace →"}
             </button>
           </form>
 
           <div className="login-security">
-            <span>🔒</span>
-            Protected StockFlow Access
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            Protected JWT &amp; HttpOnly Cookie Session
           </div>
         </div>
 
         <p className="login-footer">
-          StockFlow · Docker Compose Full-Stack Project
+          StockFlow · Containerized Full-Stack Inventory Platform
         </p>
       </div>
     </div>

@@ -2,7 +2,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import "../admin-panel.css";
 
 const API = "/api/users";
@@ -216,16 +215,9 @@ export default function UsersPage() {
       <div className="sf-container">
         <header className="sf-header">
           <div>
-            <div className="sf-eyebrow">STOCKFLOW / ADMINISTRATION</div>
             <h1>User Management</h1>
             <p>Manage your team and their access permissions.</p>
           </div>
-
-          <nav className="sf-navigation">
-            <Link href="/">Dashboard</Link>
-            <Link href="/analytics">Analytics</Link>
-            <Link href="/audit-logs">Audit Logs</Link>
-          </nav>
         </header>
 
         {error && (

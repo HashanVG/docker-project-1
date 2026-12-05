@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import "./purchase-orders.css";
 
 const emptyItem = () => ({
@@ -612,7 +611,7 @@ export default function PurchaseOrdersPage() {
             "Status",
             "Total Quantity",
             "Received Quantity",
-            "Total Amount"
+            "Total Amount (Rs.)"
         ];
 
         const rows = filteredOrders.map(order => [
@@ -676,10 +675,6 @@ export default function PurchaseOrdersPage() {
                 <header className="po-header">
 
                     <div>
-                        <div className="po-brand">
-                            STOCKFLOW / PROCUREMENT
-                        </div>
-
                         <h1>Purchase Orders</h1>
 
                         <p>
@@ -688,40 +683,7 @@ export default function PurchaseOrdersPage() {
                         </p>
                     </div>
 
-                    <div className="po-profile">
-                        <strong>{user?.name || "StockFlow"}</strong>
-                        <span>{user?.role || "User"}</span>
-                    </div>
-
                 </header>
-
-                <nav className="po-nav">
-
-                    <Link href="/">Dashboard</Link>
-
-                    <Link href="/analytics">Analytics</Link>
-
-                    <Link href="/stock-movements">
-                        Stock Movements
-                    </Link>
-
-                    <Link href="/suppliers">Suppliers</Link>
-
-                    <Link
-                        href="/purchase-orders"
-                        className="po-nav-active"
-                    >
-                        Purchase Orders
-                    </Link>
-
-                    {isAdmin && (
-                        <>
-                            <Link href="/users">Users</Link>
-                            <Link href="/audit-logs">Audit Logs</Link>
-                        </>
-                    )}
-
-                </nav>
 
                 {error && (
                     <div className="po-alert po-error" role="alert">
@@ -886,7 +848,7 @@ export default function PurchaseOrdersPage() {
                                             <tr>
                                                 <th>Product</th>
                                                 <th>Quantity</th>
-                                                <th>Unit Cost</th>
+                                                <th>Unit Cost (Rs.)</th>
                                                 <th>Line Total</th>
                                                 <th>Action</th>
                                             </tr>
@@ -1319,7 +1281,7 @@ export default function PurchaseOrdersPage() {
                                         <th>Ordered</th>
                                         <th>Received</th>
                                         <th>Remaining</th>
-                                        <th>Unit Cost</th>
+                                        <th>Unit Cost (Rs.)</th>
                                         <th>Total</th>
                                     </tr>
                                 </thead>

@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import "./stock-movements.css";
 
 const initialForm = {
@@ -295,10 +294,6 @@ export default function StockMovementsPage() {
                 <header className="sm-header">
 
                     <div>
-                        <div className="sm-brand">
-                            STOCKFLOW / INVENTORY
-                        </div>
-
                         <h1>Stock Movements</h1>
 
                         <p>
@@ -307,48 +302,7 @@ export default function StockMovementsPage() {
                         </p>
                     </div>
 
-                    <div className="sm-profile">
-                        <strong>
-                            {user?.name || "StockFlow"}
-                        </strong>
-
-                        <span className="sm-role">
-                            {user?.role || "User"}
-                        </span>
-                    </div>
-
                 </header>
-
-                <nav className="sm-nav">
-
-                    <Link href="/">
-                        Dashboard
-                    </Link>
-
-                    <Link href="/analytics">
-                        Analytics
-                    </Link>
-
-                    <Link
-                        href="/stock-movements"
-                        className="sm-nav-active"
-                    >
-                        Stock Movements
-                    </Link>
-
-                    {isAdmin && (
-                        <>
-                            <Link href="/users">
-                                Users
-                            </Link>
-
-                            <Link href="/audit-logs">
-                                Audit Logs
-                            </Link>
-                        </>
-                    )}
-
-                </nav>
 
                 {error && (
                     <div className="sm-alert sm-error" role="alert">

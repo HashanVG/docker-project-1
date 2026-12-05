@@ -1,10 +1,10 @@
 "use client";
 
 import {
-    createContext,
-    useContext,
-    useEffect,
-    useState,
+  createContext,
+  useContext,
+  useEffect,
+  useState,
 } from "react";
 
 import { usePathname, useRouter } from "next/navigation";
@@ -12,177 +12,167 @@ import { usePathname, useRouter } from "next/navigation";
 const AuthContext = createContext(null);
 
 export function useAuth() {
-    return useContext(AuthContext);
+  return useContext(AuthContext);
 }
 
 export default function AuthGate({ children }) {
-    const pathname = usePathname();
-    const router = useRouter();
+  const pathname = usePathname();
+  const router = useRouter();
 
-    const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-    const isLoginPage = pathname === "/login";
+  const isLoginPage = pathname === "/login";
 
-    useEffect(() => {
-        let active = true;
+  useEffect(() => {
+    let active = true;
 
-        async function checkSession() {
-            setLoading(true);
+    async function checkSession() {
+      try {
+        const response = await fetch("/api/auth/me", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
 
-            try {
-                const response = await fetch("/api/auth/me", {
-                    credentials: "same-origin",
-                    cache: "no-store",
-                });
-
-                if (!response.ok) {
-                    throw new Error("Not authenticated");
-                }
-
-                const result = await response.json();
-
-                if (!active) return;
-
-                setUser(result.user);
-
-                if (isLoginPage) {
-                    router.replace("/");
-                }
-            } catch {
-                if (!active) return;
-
-                setUser(null);
-
-                if (!isLoginPage) {
-                    router.replace("/login");
-                }
-            } finally {
-                if (active) setLoading(false);
-            }
+        if (!response.ok) {
+          throw new Error("Not authenticated");
         }
 
-        checkSession();
+        const result = await response.json();
 
-        return () => {
-            active = false;
-        };
-    }, [pathname, isLoginPage, router]);
+        if (!active) return;
 
-    async function logout() {
-        try {
-            await fetch("/api/auth/logout", {
-                method: "POST",
-                credentials: "same-origin",
-            });
-        } finally {
-            setUser(null);
-            window.location.replace("/login");
+        setUser(result.user);
+
+        if (isLoginPage) {
+          router.replace("/");
         }
+      } catch {
+        if (!active) return;
+
+        setUser(null);
+
+        if (!isLoginPage) {
+          router.replace("/login");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
     }
 
-    if (loading) {
-        return (
-            <div style={styles.loading}>
-                <div style={styles.loadingCard}>
-                    <h2>StockFlow</h2>
-                    <p>Checking your session...</p>
-                </div>
-            </div>
-        );
-    }
+    checkSession();
 
-    if (!isLoginPage && !user) {
-        return null;
-    }
+    return () => {
+      active = false;
+    };
+  }, [pathname, isLoginPage, router]);
 
-    if (isLoginPage && user) {
-        return null;
+  async function logout() {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } finally {
+      setUser(null);
+      window.location.replace("/login");
     }
+  }
 
+  if (loading && !user) {
     return (
-        <AuthContext.Provider
-            value={{
-                user,
-                logout,
-                isAdmin: user?.role === "admin",
-            }}
-        >
-            {user && !isLoginPage && (
-                <div style={styles.accountBar}>
-                    <div>
-                        <strong>{user.name}</strong>
-                        <span style={styles.role}>
-                            {user.role.toUpperCase()}
-                        </span>
-                    </div>
+      <div style={styles.loading}>
+        <div style={styles.loadingCard}>
+          <div style={styles.logoMark}>
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="white"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 2L2 7l10 5 10-5-10-5z" />
+              <path d="M2 17l10 5 10-5" />
+              <path d="M2 12l10 5 10-5" />
+            </svg>
+          </div>
+          <h2 style={styles.title}>StockFlow</h2>
+          <p style={styles.subtitle}>Preparing your workspace...</p>
+        </div>
+      </div>
+    );
+  }
 
-                    <button
-                        type="button"
-                        style={styles.logout}
-                        onClick={logout}
-                    >
-                        Logout
-                    </button>
-                </div>
-            )}
+  if (!isLoginPage && !user) {
+    return null;
+  }
 
-            {user?.role === "staff" && (
-                <style>{`
+  if (isLoginPage && user) {
+    return null;
+  }
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        logout,
+        isAdmin: user?.role === "admin",
+      }}
+    >
+      {user?.role === "staff" && (
+        <style>{`
           .dashboard .primary-button,
           .dashboard .edit-button,
           .dashboard .delete-button {
             display: none !important;
           }
         `}</style>
-            )}
+      )}
 
-            {children}
-        </AuthContext.Provider>
-    );
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 const styles = {
-    loading: {
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        background: "#f1f5f9",
-        fontFamily: "Arial, sans-serif",
-    },
-    loadingCard: {
-        background: "white",
-        borderRadius: 16,
-        padding: 40,
-        textAlign: "center",
-        boxShadow: "0 8px 30px rgba(15,23,42,0.08)",
-    },
-    accountBar: {
-        position: "fixed",
-        right: 20,
-        bottom: 20,
-        zIndex: 1000,
-        display: "flex",
-        alignItems: "center",
-        gap: 16,
-        padding: "12px 16px",
-        background: "#0f172a",
-        color: "white",
-        borderRadius: 12,
-        boxShadow: "0 8px 25px rgba(0,0,0,0.18)",
-        fontSize: 12,
-    },
-    role: {
-        marginLeft: 10,
-        color: "#93c5fd",
-        fontSize: 10,
-    },
-    logout: {
-        background: "#2563eb",
-        color: "white",
-        border: 0,
-        borderRadius: 8,
-        padding: "9px 14px",
-        cursor: "pointer",
-    },
+  loading: {
+    minHeight: "100vh",
+    display: "grid",
+    placeItems: "center",
+    background: "#f6f7f9",
+    padding: 20,
+  },
+  loadingCard: {
+    background: "#ffffff",
+    border: "1px solid #eceef2",
+    borderRadius: 22,
+    padding: "38px 44px",
+    textAlign: "center",
+    boxShadow: "0 18px 40px rgba(17, 24, 39, 0.06)",
+    minWidth: 280,
+  },
+  logoMark: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    margin: "0 auto 16px",
+    display: "grid",
+    placeItems: "center",
+    background: "linear-gradient(135deg, #ff7e47 0%, #f05223 100%)",
+    boxShadow: "0 10px 22px rgba(240, 82, 35, 0.28)",
+  },
+  title: {
+    margin: "0 0 6px",
+    fontSize: 20,
+    fontWeight: 800,
+    color: "#111827",
+  },
+  subtitle: {
+    margin: 0,
+    fontSize: 13,
+    color: "#6b7280",
+  },
 };

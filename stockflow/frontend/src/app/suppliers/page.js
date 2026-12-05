@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import "./suppliers.css";
 
 const initialForm = {
@@ -403,10 +402,6 @@ export default function SuppliersPage() {
 
                     <div>
 
-                        <div className="sp-brand">
-                            STOCKFLOW / PROCUREMENT
-                        </div>
-
                         <h1>Supplier Management</h1>
 
                         <p>
@@ -416,54 +411,7 @@ export default function SuppliersPage() {
 
                     </div>
 
-                    <div className="sp-profile">
-
-                        <strong>
-                            {user?.name || "StockFlow"}
-                        </strong>
-
-                        <span>
-                            {user?.role || "User"}
-                        </span>
-
-                    </div>
-
                 </header>
-
-                <nav className="sp-nav">
-
-                    <Link href="/">
-                        Dashboard
-                    </Link>
-
-                    <Link href="/analytics">
-                        Analytics
-                    </Link>
-
-                    <Link href="/stock-movements">
-                        Stock Movements
-                    </Link>
-
-                    <Link
-                        href="/suppliers"
-                        className="sp-nav-active"
-                    >
-                        Suppliers
-                    </Link>
-
-                    {isAdmin && (
-                        <>
-                            <Link href="/users">
-                                Users
-                            </Link>
-
-                            <Link href="/audit-logs">
-                                Audit Logs
-                            </Link>
-                        </>
-                    )}
-
-                </nav>
 
                 {error && (
                     <div className="sp-alert sp-error" role="alert">
